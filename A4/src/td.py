@@ -15,8 +15,11 @@ def initialize_q_table(state_bins: dict, action_bins: list) -> np.ndarray:
     Returns:
         np.ndarray: A Q-table initialized to zeros with dimensions matching the state and action space.
     """
-    # TODO: Implement this function
-    ...
+    q_table = np.zeros(
+        [len(bins) for component_bins in state_bins.values() for bins in component_bins]
+        + [len(action_bins)]
+    )
+    return q_table
     
 
 
@@ -43,17 +46,30 @@ def td_learning(env: Environment, num_episodes: int, alpha: float, gamma: float,
         
     rewards = []
 
-    for episode in tqdm(range(num_episodes), desc="Training Episodes"):
+    for _ in tqdm(range(num_episodes), desc="Training Episodes"):
         # reset env
-        
+        state = quantize_state(env.reset().observation, state_bins)
         # run the episode
+        total_reward = 0
+        while True:
             # select action
+            action = np.random.choice(len(action_bins)) if np.random.rand() < epsilon else np.argmax(q_table[state])
             # take action
-            # quantize the next state
+            time_step = env.step(action_bins[action])
+            reward = time_step.reward
+            total_reward += reward
             # update Q-table
-            # if it is the last timestep, break
+            target = reward
+            if not time_step.last():
+                next_state = quantize_state(time_step.observation, state_bins)
+                target += gamma * np.max(q_table[next_state])
+            # update state
+            q_table[state][action] += alpha * (target - q_table[state][action])
+            if time_step.last():
+                break
+            state = next_state
         # keep track of the reward
-        ...
+        rewards.append(total_reward)
 
     return q_table, rewards
 
